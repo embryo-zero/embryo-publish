@@ -1,0 +1,21 @@
+<!-- embryo-id-signin (2026-12-02): "Sign in with Embryo ID" on the admin sign-in screen -->
+<script>
+(function () {
+  function show() {
+    var on = /signin|signup|reset|setup/.test(location.hash) || !document.querySelector('.gh-nav');
+    var b = document.getElementById('embryo-id-btn');
+    if (!on) { if (b) b.remove(); return; }
+    if (b) return;
+    var adm = location.origin + location.pathname.replace(/\/?$/, '/');
+    var q = new URLSearchParams({client_id: 'publish', response_type: 'code', scope: 'openid email profile',
+      redirect_uri: 'http://192.168.1.26:8091/svc/publish/ghost/', state: 'embryo-' + Math.random().toString(36).slice(2)});
+    b = document.createElement('a');
+    b.id = 'embryo-id-btn'; b.textContent = 'Sign in with Embryo ID';
+    b.href = 'https://node2-server.tail30a1b3.ts.net/id/authorize?' + q.toString();
+    b.style.cssText = 'position:fixed;top:16px;right:16px;z-index:99999;padding:10px 16px;border-radius:8px;background:#15171a;color:#fff;font:600 14px system-ui,sans-serif;text-decoration:none';
+    document.body.appendChild(b);
+  }
+  addEventListener('hashchange', show); addEventListener('load', function(){ setTimeout(show, 800); });
+  setInterval(show, 2000);
+})();
+</script>

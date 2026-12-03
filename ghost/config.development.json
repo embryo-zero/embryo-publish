@@ -1,0 +1,6 @@
+{
+  "enableDeveloperExperiments": true,
+  "auth": {
+    "betterAuthDev": true
+  }
+}

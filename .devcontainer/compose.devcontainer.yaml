@@ -1,0 +1,59 @@
+services:
+  mysql:
+    # Smaller InnoDB buffer pool than the baseline compose.dev.yaml (1G).
+    # Lets the dev stack stay within a 2-core / 8 GB Codespace's budget
+    # after Ghost + the default Admin/Portal dev watchers are running.
+    # 256 MB is plenty for dev data volumes.
+    command: --innodb-buffer-pool-size=256M --innodb-log-buffer-size=64M --innodb-flush-log-at-trx_commit=0 --innodb-flush-method=O_DIRECT
+    # mem_limit is a hard cgroup ceiling, separate from the buffer pool size
+    # above. Measured via `docker stats` under real usage: actual RSS sits
+    # around 440-460MiB, so the previous 512m cap left MySQL pinned at
+    # 85-90% of its ceiling continuously (real, not just at boot) -- more
+    # memory-management overhead on every query than the buffer pool size
+    # alone would suggest. 1g (matching host-hybrid's unconstrained default)
+    # gives real headroom above the actual working set, still a small slice
+    # even on the 2-core/8GB minimum tier.
+    mem_limit: 1g
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  mailpit:
+    restart: unless-stopped
+
+  # The container VS Code attaches to. `pnpm dev` runs Ghost and its dev
+  # servers in here, as it would on a laptop.
+  devcontainer:
+    image: node:22.23.5-bookworm
+    command: ['sleep', 'infinity']
+    working_dir: /workspaces/Ghost
+    # Codespaces forwards ports from the host, not from inside this container
+    ports:
+      - '2368:2368'
+    # pnpm-store is a separate named volume, NOT under /workspaces/Ghost, so
+    # it survives the bind mount of the repo checkout. onCreateCommand still
+    # runs a real `pnpm install` every time, but with the store already warm
+    # it links already-fetched content instead of re-downloading it.
+    volumes:
+      - ./:/workspaces/Ghost:cached
+      - pnpm-store:/pnpm-store
+    environment:
+      pnpm_config_store_dir: /pnpm-store
+      pnpm_config_enable_global_virtual_store: 'false'
+      # The published port reaches the container's network interface, not its loopback
+      GHOST_DEV_LISTEN: 0.0.0.0
+      # `pnpm dev` looks for these on 127.0.0.1, where they're published on a laptop
+      database__connection__host: mysql
+      mail__options__host: mailpit
+      adapters__cache__Redis__host: redis
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+volumes:
+  pnpm-store:
